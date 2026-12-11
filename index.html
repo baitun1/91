@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RBLX 脚本社区 (JSONBin版)</title>
+<style>
+  :root{ --bg:#0d0d12; --card:#16161f; --border:#2a2a3a; --text:#e8e6f0; --muted:#8a8a9e; --purple:#aa78ff; --purple-soft:#d2b4ff; }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg); color:var(--text); font-family:-apple-system,sans-serif; min-height:100vh; padding:16px 16px 60px;}
+  
+  .nav{display:flex; justify-content:space-between; align-items:center; max-width:1100px; margin:0 auto 20px; background:var(--card); padding:12px 16px; border-radius:12px; border:1px solid var(--border);}
+  .nav h1{font-size:20px; color:var(--purple); font-weight:bold;}
+  .nav-btn{background:var(--purple); color:#000; border:none; padding:8px 16px; border-radius:6px; font-weight:bold; cursor:pointer;}
+  .nav-btn.outline{background:transparent; border:1px solid var(--purple); color:var(--purple);}
+
+  .action-bar{max-width:1100px; margin:0 auto 20px; display:flex; justify-content:space-between; align-items:center;}
+  .grid{max-width:1100px; margin:0 auto; display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px;}
+  .card{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; display:flex; flex-direction:column; gap:12px;}
+  .card-title{font-size:16px; font-weight:600; color:var(--purple-soft);}
+  .card-desc{font-size:13px; color:var(--muted); flex:1;}
+  .card-foot{display:flex; gap:8px;}
+  .btn{flex:1; padding:10px; border-radius:8px; border:1px solid var(--border); background:transparent; color:var(--text); cursor:pointer; font-size:14px;}
+  .btn.primary{background:var(--purple); color:#000; border:none; font-weight:bold;}
+  .btn.danger{border-color:#ff5f5f; color:#ff5f5f;}
+  
+  .modal{display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); justify-content:center; align-items:center; z-index:100; padding:20px;}
+  .modal-content{background:var(--card); padding:24px; border-radius:12px; width:100%; max-width:420px; border:1px solid var(--border);}
+  .modal-content input, .modal-content textarea{width:100%; padding:12px; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:8px; outline:none;}
+  .modal-content textarea{resize:vertical; min-height:120px; margin-top:12px;}
+  .modal-content h2{margin-bottom:15px; color:var(--purple); text-align:center;}
+  .close-modal{float:right; cursor:pointer; color:var(--muted);}
+  .qq-group{margin-top:20px; font-size:16px; font-weight:bold; text-align:center;}
+  .qq-group a{color:var(--purple-soft); text-decoration:none;}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <h1>RBLX 脚本库</h1>
+  <div id="nav-user">
+    <button class="nav-btn" onclick="openModal('loginModal')">登录/注册</button>
+  </div>
+</div>
+
+<div id="setupBox" style="display:none; max-width:1100px; margin:0 auto 20px; background:#ff5f5f; padding:15px; border-radius:8px; color:#fff;">
+  <h3>✅ 云端箱子创建成功！</h3>
+  <p style="margin-top:10px; font-size:14px;">请把这串 <strong>Bin ID</strong> 复制发给管家：</p>
+  <div id="displayBinId" style="font-size:18px; font-weight:bold; word-break:break-all; background:rgba(0,0,0,0.3); padding:10px; margin-top:10px; border-radius:4px;"></div>
+</div>
+
+<div class="action-bar">
+  <div style="font-size:14px; color:var(--muted);">最新社区分享</div>
+  <button class="nav-btn outline" onclick="checkLoginBeforeUpload()">+ 发布脚本</button>
+</div>
+
+<div class="grid" id="scriptsList">
+  <div style="color:var(--muted); text-align:center; grid-column:1/-1; padding:40px;">正在获取云端数据...</div>
+</div>
+
+<div class="modal" id="loginModal">
+  <div class="modal-content">
+    <span class="close-modal" onclick="closeModal('loginModal')">✖</span>
+    <h2>登录 / 注册</h2>
+    <input type="text" id="authEmail" placeholder="输入你的专属昵称" style="margin-bottom:12px;">
+    <input type="password" id="authPassword" placeholder="输入密码" style="margin-bottom:12px;">
+    <button class="btn primary" onclick="handleAuth()" style="width:100%;">确认</button>
+  </div>
+</div>
+
+<div class="modal" id="uploadModal">
+  <div class="modal-content">
+    <span class="close-modal" onclick="closeModal('uploadModal')">✖</span>
+    <h2>发布脚本</h2>
+    <input type="text" id="scriptTitle" placeholder="脚本名称" style="margin-bottom:12px;">
+    <input type="text" id="scriptDesc" placeholder="描述" style="margin-bottom:12px;">
+    <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+      <input type="text" id="scriptPass" placeholder="卡密 (留空则公开)" style="margin-bottom: 0; flex: 1;">
+      <button class="btn outline" onclick="generateRandomKey()" style="width: auto; white-space: nowrap;">🎲 生成</button>
+    </div>
+    <textarea id="scriptCode" placeholder="在此粘贴 Lua 源码..."></textarea>
+    <button class="btn primary" onclick="uploadScript()" style="width:100%; margin-top:15px;">确认上传</button>
+  </div>
+</div>
+
+<div class="qq-group">
+  <a href="mqqapi://card/show_pslcard?src_type=internal&version=1&uin=1131692367&card_type=group&source=qrcode">加入官方 Q 群：1131692367</a>
+</div>
+
+<script>
+// 你刚才发给管家的万能密码
+const MASTER_KEY = '$2a$10$pRC7ebYTCQaq/kiUpg5FqOWmEZoU2.suGcurhC7bR/RSbNc8wJmDO';
+// 临时为空的 Bin ID，如果你拿到了，可以让管家填在这里
+let BIN_ID = '';
+
+let currentUser = JSON.parse(localStorage.getItem('rblx_user')) || null;
+
+window.onload = function() {
+  if (currentUser) updateUserUI(currentUser);
+  
+  // 如果代码里已经填了 Bin ID，就直接读取数据
+  if (BIN_ID) {
+    loadScripts();
+  } else {
+    // 如果没填，说明是第一次，自动创建一个箱子
+    createBin();
+  }
+};
+
+// 自动建箱子
+async function createBin() {
+  try {
+    document.getElementById('scriptsList').innerHTML = `<div style="color:var(--muted); text-align:center; grid-column:1/-1; padding:40px;">正在为你初始化专属云箱子...</div>`;
+    const res = await fetch('https://api.jsonbin.io/v3/b', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Master-Key': MASTER_KEY
+      },
+      body: JSON.stringify([]) // 初始为空数组
+    });
+    const data = await res.json();
+    if (data.metadata && data.metadata.id) {
+       document.getElementById('setupBox').style.display = 'block';
+       document.getElementById('displayBinId').innerText = data.metadata.id;
+       document.getElementById('scriptsList').innerHTML = `<div style="color:var(--muted); text-align:center; grid-column:1/-1; padding:40px;">请将上方的 Bin ID 发给管家进行绑定。</div>`;
+    } else {
+       throw new Error('创建失败');
+    }
+  } catch (error) {
+    document.getElementById('scriptsList').innerHTML = `<div style="color:#ff5f5f; text-align:center; grid-column:1/-1; padding:40px;">❌ 初始化失败: ${error.message}</div>`;
+  }
+}
+
+function updateUserUI(user) {
+  const navDiv = document.getElementById('nav-user');
+  if (user) {
+    navDiv.innerHTML = `<span style="font-size:12px; margin-right:10px;">${user.email}</span><button class="nav-btn outline" onclick="handleLogout()">退出</button>`;
+  } else {
+    navDiv.innerHTML = `<button class="nav-btn" onclick="openModal('loginModal')">登录/注册</button>`;
+  }
+}
+
+// 从云端读取脚本
+async function loadScripts() {
+  if (!BIN_ID) return;
+  const list = document.getElementById('scriptsList');
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+      headers: { 'X-Master-Key': MASTER_KEY }
+    });
+    const resData = await res.json();
+    const data = resData.record || []; // 箱子里的数据
+
+    list.innerHTML = '';
+    if(data.length === 0) return list.innerHTML = `<div style="color:var(--muted); text-align:center; grid-column:1/-1; padding:40px;">暂无脚本，快去发布一个吧！</div>`;
+
+    data.forEach(s => {
+      const isOwner = currentUser && currentUser.email === s.owner;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `
+        <div class="card-title">${escapeHtml(s.title)}</div>
+        <div class="card-desc">${escapeHtml(s.description || '暂无描述')} <br><span style="font-size:11px;color:#666;">作者: ${s.owner}</span></div>
+        <div class="card-foot">
+          <button class="btn primary" onclick="copyScript('${s.id}', '${s.passcode || ''}')">获取脚本</button>
+          ${isOwner ? `<button class="btn danger" onclick="deleteScript('${s.id}')">删除</button>` : ''}
+        </div>
+      `;
+      list.appendChild(card);
+    });
+  } catch (error) {
+    list.innerHTML = `<div style="color:#ff5f5f; text-align:center; grid-column:1/-1; padding:40px;">❌ 数据加载失败，请刷新重试。</div>`;
+  }
+}
+
+function generateRandomKey() {
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    let result = "";
+    for (let i = 0; i < 32; i++) result += chars.charAt(Math.floor(Math.random() * chars.length));
+    document.getElementById('scriptPass').value = result;
+}
+
+function handleAuth() {
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  if(!email || !password) return alert('请输入昵称和密码');
+
+  currentUser = { email: email };
+  localStorage.setItem('rblx_user', JSON.stringify(currentUser));
+  
+  alert('登录成功！');
+  closeModal('loginModal');
+  updateUserUI(currentUser);
+  loadScripts();
+}
+
+function handleLogout() {
+  currentUser = null;
+  localStorage.removeItem('rblx_user');
+  updateUserUI(null);
+  loadScripts();
+}
+
+function checkLoginBeforeUpload() {
+  if (!BIN_ID) return alert('请先把屏幕上的 Bin ID 发给管家，等你刷新出脚本列表后才能发布！');
+  if (!currentUser) return alert('请先登录！');
+  openModal('uploadModal');
+}
+
+// 把数据同步到云端箱子
+async function syncToCloud(scripts) {
+  await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Master-Key': MASTER_KEY
+    },
+    body: JSON.stringify(scripts)
+  });
+}
+
+async function uploadScript() {
+  const title = document.getElementById('scriptTitle').value.trim();
+  const desc = document.getElementById('scriptDesc').value.trim();
+  let code = document.getElementById('scriptCode').value.trim();
+  const pass = document.getElementById('scriptPass').value.trim();
+  
+  if(!title || !code) return alert('名称和代码不能为空');
+
+  const btn = document.querySelector('#uploadModal .btn.primary');
+  btn.textContent = '正在上传到云端...';
+  btn.disabled = true;
+
+  try {
+    // 先拉取最新的数据，防止覆盖别人的
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+      headers: { 'X-Master-Key': MASTER_KEY }
+    });
+    const resData = await res.json();
+    let scripts = resData.record || [];
+
+    if (pass) {
+        const keyRegex = /script_key\s*=\s*["'][^"']+["']/g;
+        if (keyRegex.test(code)) {
+            code = code.replace(keyRegex, `script_key = "${pass}"`);
+            code = `-- [网页注入]\nlocal _k = game:GetService("StarterGui"):PromptInput("验证", "请输入专属卡密：")\nif _k ~= "${pass}" then return end\n\n${code}`;
+        } else {
+            code = `-- [网页注入]\nlocal _k = game:GetService("StarterGui"):PromptInput("验证", "请输入专属卡密：")\nif _k ~= "${pass}" then return end\n\n${code}`;
+        }
+    }
+
+    // 插入到最前面
+    scripts.unshift({
+      id: Date.now().toString(),
+      title, description: desc, code, passcode: pass, owner: currentUser.email
+    });
+
+    await syncToCloud(scripts);
+
+    alert('✅ 发布成功！已同步到全网云端。');
+    closeModal('uploadModal');
+    document.getElementById('scriptTitle').value = '';
+    document.getElementById('scriptDesc').value = '';
+    document.getElementById('scriptCode').value = '';
+    document.getElementById('scriptPass').value = '';
+    loadScripts();
+
+  } catch (err) {
+    alert('网络错误或上传失败，请重试');
+  } finally {
+    btn.textContent = '确认上传';
+    btn.disabled = false;
+  }
+}
+
+async function deleteScript(id) {
+  if (!confirm('确定要永久删除这个脚本吗？')) return;
+  try {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+      headers: { 'X-Master-Key': MASTER_KEY }
+    });
+    const resData = await res.json();
+    let scripts = resData.record || [];
+    
+    scripts = scripts.filter(s => s.id !== id);
+    await syncToCloud(scripts);
+    loadScripts();
+  } catch(e) {
+    alert('删除失败');
+  }
+}
+
+function copyScript(id, passcode) {
+  if (passcode) {
+    const input = prompt('请输入该脚本的专属卡密：');
+    if (input !== passcode) return alert('❌ 卡密错误！');
+  }
+
+  // 重新拉取一遍数据保证是最新的
+  fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+    headers: { 'X-Master-Key': MASTER_KEY }
+  }).then(r => r.json()).then(resData => {
+    const scripts = resData.record || [];
+    const target = scripts.find(s => s.id === id);
+    if (!target) return alert('脚本不存在');
+
+    navigator.clipboard.writeText(target.code).then(() => {
+      alert('脚本已复制！');
+    }).catch(() => {
+      const ta = document.createElement("textarea");
+      ta.value = target.code; document.body.appendChild(ta); ta.select();
+      document.execCommand("copy"); document.body.removeChild(ta);
+      alert('脚本已复制！');
+    });
+  });
+}
+
+function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+function escapeHtml(str){ return String(str).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+</script>
+</body>
+</html>
